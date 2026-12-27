@@ -142,9 +142,9 @@ the NPU with an `issue`. Its models stay unavailable and `use` and `start` repor
 An Intel GPU is integrated graphics on the `xe` kernel driver (Lunar Lake and newer), named by
 `INTEL_FAMILIES` or else `intel-xe-<device id>`, addressing
 three quarters of RAM up to the kernel's `ttm.pages_limit`; `use` raises that limit as it does for a unified AMD GPU, so a model fits by the three quarters. An Apple Silicon GPU on Linux is the
-SoC's integrated one, a render node whose driver is `apple`, `asahi`, `aurora`, or a per-generation
+SoC's integrated one, a render node whose driver is `apple`, `asahi`, `aurora`, `drm_aurora`, or a per-generation
 platform driver (`aurora-g15`..`g18`, `asahi-g15`..`g18`, `asahi_m4`) depending on the kernel,
-named by its chip (`apple-m1-pro`, `apple-m3-max`, `apple-m4-pro`, …) from the device tree. Its heap is
+named by its chip (`apple-m1-pro`, `apple-m3-max`, `apple-m4-pro`, …) from the device tree. The `drm_aurora` driver reports memory under `aurora-agx` in fdinfo. It ignores the `aurora` boot parameters, so the engine assumes half of RAM when no limits are exposed and omits the boot advice. On the older driver the heap is
 bounded device-wide by `aurora.mem_limit_pct` and per client by `aurora.client_mem_limit_pct`
 (both default to half of RAM; 0 for the device limit is uncapped and 0 for a client means the
 device limit). Where the driver exposes writable `/sys/class/drm/renderD*/device/gpu_mem_limit_pct`,

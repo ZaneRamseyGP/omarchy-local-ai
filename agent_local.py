@@ -240,8 +240,9 @@ SAFE_PATH_RE = re.compile(r"^/[A-Za-z0-9._/+-]+$")
 APPLE_GPU_DRIVERS = (
   "apple",
   "asahi", "asahi_m4", "asahi-g15", "asahi-g16", "asahi-g17", "asahi-g18",
-  "aurora", "aurora-g15", "aurora-g16", "aurora-g17", "aurora-g18",
+  "drm_aurora", "aurora", "aurora-g15", "aurora-g16", "aurora-g17", "aurora-g18",
 )
+APPLE_FDINFO_DRIVERS = APPLE_GPU_DRIVERS + ("aurora-agx",)
 APPLE_CHIPS = {
   "t8103": "apple-m1", "t6000": "apple-m1-pro", "t6001": "apple-m1-max", "t6002": "apple-m1-ultra",
   "t8112": "apple-m2", "t6020": "apple-m2-pro", "t6021": "apple-m2-max", "t6022": "apple-m2-ultra",
@@ -1000,7 +1001,6 @@ def apple_gpus(ram_gib, drm_root=None, compat_root="/proc/device-tree", dev_dri=
     drm_root = DRM_ROOT
   if dev_dri is None and drm_root == "/sys/class/drm":
     dev_dri = "/dev/dri"
-  device_share, client_share = apple_memory_limits()
   gpus = []
   try:
     renders = sorted((name for name in os.listdir(drm_root) if re.fullmatch(r"renderD[0-9]+", name)),
@@ -1012,6 +1012,7 @@ def apple_gpus(ram_gib, drm_root=None, compat_root="/proc/device-tree", dev_dri=
     driver = os.path.basename(os.path.realpath(os.path.join(device, "driver"))) if os.path.isdir(os.path.join(device, "driver")) else ""
     if driver not in APPLE_GPU_DRIVERS:
       continue
+    boot_limits = driver != "drm_aurora"
     reclaimable = bool(_apple_has_idle_vm_reclaim(os.path.join(dev_dri, render)) if dev_dri else False)
     memory_path = os.path.join(device, "gpu_memory")
     memory = apple_gpu_memory(memory_path, reclaimable=reclaimable)
@@ -1028,11 +1029,15 @@ def apple_gpus(ram_gib, drm_root=None, compat_root="/proc/device-tree", dev_dri=
       if pct_share is not None:
         device_gib = ram_gib * pct_share
         client_gib = ram_gib * pct_share
+      elif not boot_limits:
+        device_gib = client_gib = ram_gib * APPLE_MEM_LIMIT_DEFAULT / 100
       else:
+        device_share, client_share = apple_memory_limits()
         device_gib = ram_gib * device_share
         client_gib = ram_gib * client_share
     gpus.append({
       "vendor": "apple",
+      "apple_boot_limits": boot_limits and not writable_limit,
       "family": APPLE_CHIPS.get(chip, f"apple-{chip}"),
       "chip": chip,
       "render_node": f"/dev/dri/{render}",
@@ -1097,7 +1102,7 @@ def gpu_short_error(variant, gpu):
   """Why a variant can't start on what the GPU addresses now: a reboot when a raised cap is
   waiting for it, otherwise the shortfall, and that use raises the cap where it can."""
   have = floor_gib(gpu["memory_gib"])
-  if gpu["vendor"] == "apple" and not gpu.get("apple_limit_sysfs"):
+  if gpu.get("apple_boot_limits"):
     return LocalError(f"the GPU addresses {have} GiB and the model needs {variant['peak_gpu_gib']:g}: "
                       f"raise the driver's share of RAM with aurora.mem_limit_pct=75 aurora.client_mem_limit_pct=0 "
                       f"in /etc/default/grub, then omarchy-mac-boot-update and reboot", short=GPU_TOO_SMALL)
@@ -2354,7 +2359,7 @@ def _fits(variant, profile, gpu, tiny):
     ceiling = max(ceiling, gpu_memory_ceiling_gib(gpu, profile["ram_gib"], True))
   if variant["peak_gpu_gib"] > 0 and variant["peak_gpu_gib"] > ceiling:
     reason = f"needs {variant['peak_gpu_gib']:g} GiB GPU-addressable memory, this GPU has {floor_gib(ceiling)}"
-    if gpu.get("vendor") == "apple" and not gpu.get("apple_limit_sysfs"):
+    if gpu.get("apple_boot_limits"):
       reason += ("; raise aurora.mem_limit_pct and set aurora.client_mem_limit_pct=0 in /etc/default/grub, "
                  "then omarchy-mac-boot-update and reboot")
     return False, reason
@@ -6759,7 +6764,7 @@ def apple_gpu_used_bytes(proc="/proc", pids=None):
         key, _, value = line.partition(":")
         fields[key] = value.strip()
       total = size(fields.get("drm-total-system", ""))
-      if fields.get("drm-driver") in APPLE_GPU_DRIVERS and fields.get("drm-client-id") and total:
+      if fields.get("drm-driver") in APPLE_FDINFO_DRIVERS and fields.get("drm-client-id") and total:
         shared = min(total, size(fields.get("drm-shared-system", "")))
         clients[fields["drm-client-id"]] = (total - shared, shared)
   return sum(private for private, _ in clients.values()) + max((shared for _, shared in clients.values()), default=0)

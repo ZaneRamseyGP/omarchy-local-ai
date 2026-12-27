@@ -572,7 +572,7 @@ with patch.object(a, "_read", side_effect=lambda p, d="": "aurora.mem_limit_pct=
   split = a.apple_gpus(64, str(drm), str(drm))[0]
 check("the Apple GPU keeps the device-wide limit apart from the per-client heap",
       split["device_memory_gib"] == 48 and split["memory_gib"] == 16, str(split))
-apple_u = {"vendor": "apple", "family": "apple-m1-pro", "unified": True, "memory_gib": 32, "device_memory_gib": 32, "apple_memory_sysfs": "/sys/class/drm/renderD128/device/gpu_memory"}
+apple_u = {"vendor": "apple", "apple_boot_limits": True, "family": "apple-m1-pro", "unified": True, "memory_gib": 32, "device_memory_gib": 32, "apple_memory_sysfs": "/sys/class/drm/renderD128/device/gpu_memory"}
 with patch.object(a, "apple_gpu_memory", return_value=(32 * 2**30, 32 * 2**30, 20 * 2**30)), patch.object(a, "meminfo", return_value={"MemAvailable": 44 * 2**30}):
   check("free memory on an Apple GPU subtracts what all clients committed from the device limit",
         a.free_memory(apple_u) == (44.0, 12.0))
@@ -602,6 +602,7 @@ for driver, compat, want_family in (
     ("aurora-g15", b"apple,j516c\0apple,t6031\0apple,arm-platform\0", "apple-m3-max"),
     ("asahi-g15", b"apple,j514m\0apple,t6034\0apple,arm-platform\0", "apple-m3-max"),
     ("aurora-g15", b"apple,j516s\0apple,t6030\0apple,arm-platform\0", "apple-m3-pro"),
+    ("drm_aurora", b"apple,j713\0apple,t8132\0apple,arm-platform\0", "apple-m4"),
     ("aurora-g16", b"apple,j713\0apple,t8132\0apple,arm-platform\0", "apple-m4"),
     ("aurora-g17", b"apple,j716c\0apple,t6050\0apple,arm-platform\0", "apple-m5-pro"),
     ("asahi_m4", b"apple,j713\0apple,t8142\0apple,arm-platform\0", "apple-m5"),
@@ -617,6 +618,15 @@ for driver, compat, want_family in (
     check(f"Apple driver {driver} detects {want_family}",
           len(found) == 1 and found[0]["family"] == want_family and found[0]["render_node"] == "/dev/dri/renderD128",
           str(found))
+
+    if driver == "drm_aurora":
+      with patch.object(a, "_read", return_value="aurora.mem_limit_pct=75 aurora.client_mem_limit_pct=0"):
+        m4_gpu = a.apple_gpus(15, str(groot), str(groot))[0]
+      m4_variant = {"peak_ram_gib": 9, "peak_gpu_gib": 9}
+      ok, reason = a.fits(m4_variant, {"platform": "aarch64-apple", "ram_gib": 15, "gpus": [m4_gpu]}, m4_gpu)
+      check("drm_aurora ignores the other driver's boot limits and never suggests them",
+            m4_gpu["memory_gib"] == 7.5 and not ok and "7.5" in reason
+            and "aurora." not in reason and "aurora." not in str(a.gpu_short_error(m4_variant, m4_gpu)), reason)
 
 # Limit 0 / client_limit 0 semantics on M4 (aurora-g16) and device-only cap inheritance.
 with tempfile.TemporaryDirectory() as m4_dir:
@@ -966,8 +976,8 @@ gpu_cgroups = Path(os.environ["HOME"]) / "apple-cgroups"
 (gpu_cgroups / "user.slice" / "m.service" / "libpod-payload" / "cgroup.procs").write_text("31\n")
 gpu_proc = Path(os.environ["HOME"]) / "apple-proc-model"
 (gpu_proc / "31" / "fdinfo").mkdir(parents=True)
-def model_holds(total):
-  (gpu_proc / "31" / "fdinfo" / "7").write_text(f"drm-driver:\taurora\ndrm-client-id:\t9\ndrm-total-system:\t{total}\n")
+def model_holds(total, driver="aurora"):
+  (gpu_proc / "31" / "fdinfo" / "7").write_text(f"drm-driver:\t{driver}\ndrm-client-id:\t9\ndrm-total-system:\t{total}\n")
   with patch.object(a, "unit_props", return_value={"ControlGroup": "/user.slice/m.service"}):
     try:
       a.check_gpu_used("m", {"peak_gpu_gib": 18}, {"vendor": "apple", "driver": "aurora"}, str(gpu_cgroups), str(gpu_proc))
@@ -975,6 +985,7 @@ def model_holds(total):
       return error.short
   return None
 check("an Apple model holding its weights on the GPU passes", model_holds("17 GiB") is None)
+check("drm_aurora reports the model's GPU memory under aurora-agx", model_holds("17 GiB", "aurora-agx") is None)
 check("an Apple model that loaded holding next to no GPU memory is refused as running on the CPU", model_holds("12 MiB") == a.GPU_NOT_USED)
 with patch.object(a, "unit_props", return_value={}):
   raises("a missing model cgroup cannot confirm Apple GPU use",
