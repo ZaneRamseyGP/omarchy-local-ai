@@ -33,5 +33,7 @@
   "voice-lite": {"runners": ["amd64", "arm64"], "check": "command -v voice-server >/dev/null && voice-server --help >/dev/null && python3 -c 'import sherpa_onnx, onnxruntime, numpy' && command -v espeak-ng >/dev/null"},
   "voice-lite-kokoro-cuda": {"runners": ["amd64"], "check": "voice-server --help && python3 -c 'import onnxruntime as ort; assert \"CUDAExecutionProvider\" in ort.get_available_providers(); ort.preload_dlls(directory=\"\")'"},
   "voice-npu": {"runners": ["arm64"], "check": "command -v espeak-ng && hexnpu help && voice-server --help && PYTHONPATH=/usr/bin python3 -c 'import voice_npu, onnxruntime, sherpa_onnx'"},
+  "voice-npu-amd": {"runners": ["amd64"], "check": "command -v espeak-ng && flm version && ! ldd /usr/bin/flm /usr/lib/libxrt_driver_xdna.so.2 | grep 'not found' && voice-server --help && PYTHONPATH=/usr/bin python3 -c 'import voice_npu, onnxruntime, sherpa_onnx'"},
+  "voice-npu-intel": {"runners": ["amd64"], "check": "command -v espeak-ng && test -s /usr/lib/libze_intel_npu.so.1 && voice-server --help && PYTHONPATH=/usr/bin python3 -c 'import voice_npu, onnxruntime, sherpa_onnx, openvino'"},
   "voice-rocm": {"runners": ["amd64"], "check": "voice-server --help && PYTHONPATH=/usr/bin python3 -c 'import onnxruntime, sherpa_onnx, voice_gpu, torch; from transformers import pipeline; assert torch.version.hip'"}
 }

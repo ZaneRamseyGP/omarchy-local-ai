@@ -728,6 +728,83 @@
         "size": 13154
       }
     ],
+    "FastFlowLM/Parakeet-TDT-0.6B-v3-NPU2@77208f6d44ce1f9bfa2462c52cfd6acaca773785": [
+      {
+        "git_oid": "969c65410a736e4a3922f968b3481b2418aba786",
+        "path": "config.json",
+        "sha256": "e747b85e1bdfd300c8b8ac63bac8dd5221f8fe9bc275b48d06c735fcd6971b6e",
+        "size": 1153
+      },
+      {
+        "path": "model.safetensors",
+        "sha256": "1c2275c75dab54471db903801b4f4b7f725e86e2b1c2374aac1334868909e47a",
+        "size": 1255024848
+      },
+      {
+        "git_oid": "7acffca89b7dd12e0ebcd085c7181c91cae6575c",
+        "path": "processor_config.json",
+        "sha256": "8346a93a3b987fa1dec57a78f045cd0817d21786589a5a096b41a57a446fd1d7",
+        "size": 392
+      },
+      {
+        "git_oid": "a10a554cf61e38108756650018d5781ae9675c1d",
+        "path": "tokenizer.json",
+        "sha256": "bd321b096832a3f270bd3b2a88823957920f1a5c5ada71114a26ea729d0cbe91",
+        "size": 1159960
+      }
+    ],
+    "FluidInference/parakeet-tdt-0.6b-v3-ov@b299728668074299b2d19208d30d28460ad81adb": [
+      {
+        "path": "parakeet_decoder.bin",
+        "sha256": "d32d703eed045f38564362b3f07a2405ff274b192001b9088d363b7b832edf8d",
+        "size": 23604560
+      },
+      {
+        "git_oid": "6a027063d4e81f5ea460e5d07160a90cd4d9072d",
+        "path": "parakeet_decoder.xml",
+        "sha256": "56f7b82cd7b92f015f015f127c03244a13b157f3fef9dd931ae8e598fa892e56",
+        "size": 35652
+      },
+      {
+        "path": "parakeet_encoder.bin",
+        "sha256": "52999e4ed1595470a80b9e0666ddcf9948c0b36f437967cb319c5c332c13e88e",
+        "size": 1185869036
+      },
+      {
+        "git_oid": "3250366096b7d6bf9c569db41afd93c932e94220",
+        "path": "parakeet_encoder.xml",
+        "sha256": "bc7369ef23f15e2f40049c808419f0cf33a996f546f678f3058eb29b1d54344b",
+        "size": 2087748
+      },
+      {
+        "path": "parakeet_joint.bin",
+        "sha256": "e88f298ad8ca8d90ff50b0147281a3ca8cf677550619513c0013a3160b57f001",
+        "size": 12642332
+      },
+      {
+        "git_oid": "bd1f84f5a02ce34e6e71097dc3f0e9953e8331b4",
+        "path": "parakeet_joint.xml",
+        "sha256": "40eed670feca317031450f9700f3813b2e7d3d634780a6ca418ee5d09c8ab56c",
+        "size": 13798
+      },
+      {
+        "path": "parakeet_melspectogram.bin",
+        "sha256": "a20c3299f863b03ccb0b91465fd02f1d5eddd749bc44418e3674e7a6b88b1116",
+        "size": 477078
+      },
+      {
+        "git_oid": "8f611b40c9b8e146b9258e1b7da12ff09bf2b576",
+        "path": "parakeet_melspectogram.xml",
+        "sha256": "720a6f85ec6ed40571366af5335d55497ed06eeb4377528406849ca334176f8d",
+        "size": 49228
+      },
+      {
+        "git_oid": "f61b8733551bb6928a9985afdf2ce1e0cf9161f5",
+        "path": "parakeet_v3_vocab.json",
+        "sha256": "aa841f7ac0dc33f1d066e88c1f1bb879a06cc8ece2b77427b49462b0afd5a1d6",
+        "size": 159315
+      }
+    ],
     "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF@f0da1097633dd7c2f5733e4077cff861be122245": [
       {
         "path": "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf",
@@ -3628,6 +3705,13 @@
         "path": "Qwen4-35B-A3B-DFlash2-Q4_K_M.gguf",
         "sha256": "a03cca1d7211e663fd032689fe8c128c7d7e8cb47f19632747875fa75cee0cac",
         "size": 240356608
+      }
+    ],
+    "handy-computer/cohere-transcribe-2.0-nano-gguf@e964315c3683c5c767418452ccce0819f455ac11": [
+      {
+        "path": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+        "sha256": "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
+        "size": 527797280
       }
     ],
     "incoai/Inkling-2-Mini-DFlash2@4f9088ea66c21f2b99ed657d1941c306b03e84d2": [

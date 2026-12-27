@@ -31,8 +31,9 @@ from unittest.mock import MagicMock, mock_open, patch
 
 sys.path.insert(0, os.environ["ENGINE_ROOT"])
 import agent_local as a
-# The machine running these tests may be in Tiny itself.
+# The machine running these tests may be in Tiny itself, or have an NPU.
 real_tiny_session, a.tiny_session = a.tiny_session, lambda: False
+real_npus, a.npus = a.npus, lambda: []
 import runpy
 bench = SimpleNamespace(**runpy.run_path(str(Path(os.environ["ENGINE_ROOT"]) / "tools/bench")))
 
@@ -1095,6 +1096,41 @@ with patch.object(a, "_read", return_value=subids), patch.object(os, "access", r
   raises("preflight rechecks access after detection", lambda: a.preflight(npu_runtime, npu), a.FASTRPC_NODE)
   raises("preflight rejects removed firmware", lambda: a.preflight(npu_runtime, dict(npu, dsp_dir=str(qcom / "gone"))), "is gone")
   raises("preflight reports the NPU issue", lambda: a.preflight(npu_runtime, dict(npu, issue="missing shell")), "missing shell")
+
+# The NPUs beside an AMD or Intel GPU.
+accel, dev_accel = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+for name, vendor, device in (("accel0", "0x1022", "0x17f0"), ("accel1", "0x8086", "0xb03e"), ("accel2", "0x1022", "0x1502"), ("accel3", "0x1da3", "0x1000")):
+  (accel / name / "device").mkdir(parents=True)
+  (accel / name / "device/vendor").write_text(vendor + "\n")
+  (accel / name / "device/device").write_text(device + "\n")
+  (dev_accel / name).touch()
+def detect_accel(memlock=2 * 2**30):
+  with patch.object(a, "user_memlock_bytes", return_value=memlock), patch.object(a, "meminfo", return_value={"MemTotal": 32 * 2**30}):
+    return real_npus(str(accel), str(dev_accel))
+amd_npu, intel_npu = detect_accel()
+check("XDNA2 and Intel NPUs are found, an older or unknown one isn't",
+      (amd_npu["family"], intel_npu["family"]) == ("npu-amd-xdna2", "npu-intel") and not amd_npu["issue"] and not intel_npu["issue"]
+      and amd_npu["accel_node"] == str(dev_accel / "accel0") and amd_npu["memory_gib"] == 16, (amd_npu, intel_npu))
+check("only AMD's NPU needs a session that may lock its memory",
+      ["lock 2 GiB" in found["issue"] for found in detect_accel(8 * 2**20)] == [True, False])
+(dev_accel / "accel1").unlink()
+check("an NPU whose node can't be opened says so", "accel1" in detect_accel()[1]["issue"])
+check("a machine without NPUs has none", real_npus("/nonexistent") == [])
+check("an NPU ranks below the GPU beside it, however large",
+      a.choose_gpu({"gpus": [dict(amd_npu, memory_gib=999), gpu]}) is gpu)
+accel_runtime = dict(runtime, gpus=["npu-amd-xdna2"], run={"devices": ["accel"], "memlock": "2g"})
+check("an NPU runtime runs on its own NPU only", not a.validate_runtime("server", accel_runtime) and a.runtime_supports(accel_runtime, amd_npu)
+      and not any(a.runtime_supports(accel_runtime, other) for other in (intel_npu, gpu, npu)) and not a.runtime_supports(runtime, amd_npu))
+for gpus, devices in ((["npu-intel"], ["render"]), (["npu-intel"], ["accel", "render"]), (["amd"], ["render", "accel"]), (["nvidia"], ["cdi-nvidia", "accel"]), (["qualcomm"], ["fastrpc", "accel"]), (["cpu"], ["accel"])):
+  check(f"{gpus[0]} can't be reached through {devices}", bool(a.validate_runtime("server", dict(runtime, gpus=gpus, run={"devices": devices}))))
+with patch.object(a, "port_for", return_value=11499):
+  accel_text = a.render_container("server", recipe, accel_runtime, variant, {"model": "model"}, amd_npu, "b" * 16)
+check("an NPU's container gets its node, and inherits the memory it may lock, so health checks can enter it",
+      f"AddDevice={dev_accel / 'accel0'}" in accel_text and "Ulimit=memlock" not in accel_text and "LimitMEMLOCK=2G" in accel_text.split("[Service]")[1], accel_text)
+with patch.object(a, "need_disk"), patch.object(a, "stream") as streamed, patch.object(a.subprocess, "run"):
+  a.prepare_setup("npu", "b" * 16, dict(accel_runtime, prepare={"command": ["compile"], "gib": 1}), intel_npu)
+argv = streamed.call_args.args[0]
+check("a prepare step gets the NPU it compiles for", argv[argv.index("--device") + 1] == intel_npu["accel_node"], argv)
 
 npu_variant = dict(variant, peak_ram_gib=6, peak_gpu_gib=3.7)
 npu_catalog = SimpleNamespace(recipes={"model": dict(recipe, variant=[npu_variant])}, runtimes={"server": npu_runtime})
@@ -2194,7 +2230,7 @@ check("a new image or command prepares its own files",
       len({prep_folder, a.rank_folder("b" * 16, 0, dict(prep_rt, image=prep_rt["image"][:-1] + "x")),
            a.rank_folder("b" * 16, 0, dict(prep_rt, prepare={"command": ["/opt/prepare", "other"], "gib": 2}))}) == 3)
 with patch.object(a, "need_disk") as disk, patch.object(a, "stream") as streamed, patch.object(a.subprocess, "run") as ran:
-  a.prepare_setup("prep", "b" * 16, prep_rt)
+  a.prepare_setup("prep", "b" * 16, prep_rt, spark)
 prep_argv = streamed.call_args.args[0]
 prep_dir = a.rank_dir("prep", "b" * 16, 0, runtime=prep_rt)
 check("prepare runs without network or capabilities, the file set read-only and its folder writable",
@@ -3153,15 +3189,17 @@ with patch.object(a, "systemctl", return_value=SimpleNamespace(returncode=0, std
   check("remove stops the setup's unit first", ("stop", a.install_unit("dismissed")) in [call.args for call in stop.call_args_list])
 
 # Stopped mid-load, systemd skips ExecStop and conmon ignores SIGTERM: the container goes first.
-for state, removed in (("activating", True), ("active", False)):
+# One holding a Qualcomm NPU gets time to let go of it.
+for state, removed, devices, grace in (("activating", True, ["render"], "0"), ("activating", True, ["fastrpc"], "10"), ("active", False, ["fastrpc"], "")):
   calls = []
   with patch.object(a, "unit_props", return_value={"ActiveState": state}), \
+       patch.object(a, "load_model", return_value={"runtime": {"run": {"devices": devices}}}), \
        patch.object(a, "systemctl", side_effect=lambda *args, **_: calls.append(args)), \
        patch.object(a.subprocess, "run", side_effect=lambda argv, **_: calls.append(tuple(argv))):
     a.stop_unit("loading")
   unit, container = a.unit_name("loading"), a.unit_base("loading")
-  expected = [("stop", "--no-block", unit), ("podman", "rm", "-v", "-f", "-i", "-t", "0", container), ("stop", unit), ("reset-failed", unit)] if removed else [("stop", unit), ("reset-failed", unit)]
-  check(f"stopping a model that is {state} {'removes its container' if removed else 'leaves it to ExecStop'} and clears a failed state", calls == expected, repr(calls))
+  expected = [("stop", "--no-block", unit), ("podman", "rm", "-v", "-f", "-i", "-t", grace, container), ("stop", unit), ("reset-failed", unit)] if removed else [("stop", unit), ("reset-failed", unit)]
+  check(f"stopping a model on {devices[0]} that is {state} {'removes its container' if removed else 'leaves it to ExecStop'} and clears a failed state", calls == expected, repr(calls))
 a.clear_error("loading")
 with patch.dict(os.environ, {"SERVICE_RESULT": "exit-code"}), patch.object(a, "unit_props", return_value={"InactiveExitTimestamp": "@1"}), patch.object(a, "write_status") as written:
   a.cmd_status(["--write", "--stopped", "loading"])

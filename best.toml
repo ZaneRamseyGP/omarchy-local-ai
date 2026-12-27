@@ -372,6 +372,29 @@ vram_class = 16
 images = ["flux2-klein-4b-sdcpp-cuda-x86", "z-image-turbo-sdcpp-cuda-x86"]
 music = ["ace-step-1.5-turbo-acestep-cuda-x86"]
 
+# On a 16 GB Zenbook A14, Cohere Transcribe 2.0 Nano on the NPU took a median 48 ms a clip at 2.6% word errors, on
+# 40 clips where Parakeet makes 2.5%. Other languages, and an NPU without its firmware, use the CPU class.
+[[class]]
+gpu = "qualcomm-x2-elite"
+ram_class = 32
+[class.voice]
+en = ["cohere-kokoro-voice-npu"]
+
+# Parakeet on the NPU made 1.8% word errors at a median 46 ms a clip on a Ryzen AI Max+ 395, where the CPU made 2.5%
+# at 139 ms and took ten times the processor time. On a Core Ultra X7 358H it made 2.2% at 126 ms, against 2.5% at
+# 190 ms and 25 times the processor time.
+[[class]]
+gpu = "npu-amd-xdna2"
+ram_class = 32
+[class.voice]
+en = ["parakeet-kokoro-voice-npu-amd"]
+
+[[class]]
+gpu = "npu-intel"
+ram_class = 32
+[class.voice]
+en = ["parakeet-kokoro-voice-npu-intel"]
+
 # English uses Parakeet and Kokoro on CPU. Danish uses Whisper Small INT8 and Supertonic 3 INT8.
 [[class]]
 gpu = "cpu"

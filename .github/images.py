@@ -16,6 +16,8 @@ BORROWED = {
   "voice-rocm": {"voice-server", "voice_gpu.py", "gpu-requirements.txt", "kokoro-requirements.txt"},
   "voice-danish-cpu": {"voice-server", "voice_cpu.py", "kokoro-requirements.txt"},
   "voice-npu": {"voice-server", "voice_npu.py"},
+  "voice-npu-amd": {"voice-server", "voice_npu.py"},
+  "voice-npu-intel": {"voice-server", "voice_npu.py"},
   "voice-lite-kokoro-cuda": {"Containerfile", "voice-server", "requirements-cuda.txt"},
 }
 RUNNERS = {
