@@ -1146,6 +1146,10 @@ check("a memory shortfall never rounds up to what the model needs",
 with patch.object(a, "free_memory", return_value=(20.0, 7.96)), patch.object(a, "top_memory_users", return_value="app (1 GiB)"), patch.object(a.time, "sleep"):
   raises("a start's GPU shortfall never rounds up either",
          lambda: a.check_headroom({"peak_ram_gib": 4, "peak_gpu_gib": 8}, dict(gpu, memory_gib=8.0)), "and 7.9 GiB GPU are free.")
+for free, pool in (((15.96, 20), "memory"), ((20, 15.96), "GPU memory")):
+  with patch.object(a, "free_memory", return_value=free):
+    check(f"a stopped model's {pool} shortfall never rounds up to its requirement",
+          a.start_fit({"variant": variant}, profile) == (False, f"Needs 16 GiB {pool} (only 15.9 GiB free)"))
 with patch.object(a, "free_memory", return_value=(1, 1)), patch.object(a, "top_memory_users", return_value="browser (12 GiB), editor (4 GiB)"), patch.object(a.time, "sleep"):
   raises("headroom failure lists largest memory users", lambda: a.check_headroom(variant, gpu), "browser (12 GiB), editor (4 GiB)")
 

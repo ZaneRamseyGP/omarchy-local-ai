@@ -5806,10 +5806,10 @@ def start_fit(manifest, profile):
     return True, ""
   need = start_needs_gib(variant)
   if available < need:
-    return False, f"Needs {need:g} GiB memory (only {available:.1f} GiB free)"
+    return False, f"Needs {need:g} GiB memory (only {floor_gib(available)} GiB free)"
   if gpu_free < variant["peak_gpu_gib"]:
-    return False, f"Needs {variant['peak_gpu_gib']:g} GiB GPU memory (only {gpu_free:.1f} GiB free)"
-  return False, f"Needs {_host_ram_need_gib(variant, uma_free):g} GiB host RAM (only {available - uma_free:.1f} GiB free)"
+    return False, f"Needs {variant['peak_gpu_gib']:g} GiB GPU memory (only {floor_gib(gpu_free)} GiB free)"
+  return False, f"Needs {_host_ram_need_gib(variant, uma_free):g} GiB host RAM (only {floor_gib(available - uma_free)} GiB free)"
 
 
 def clip_seconds(video, peak_gpu_gib, room_gib):
