@@ -2400,6 +2400,9 @@ def _fits(variant, profile, gpu, tiny):
   if variant["peak_gpu_gib"] > 0 and variant["peak_gpu_gib"] > ceiling:
     reason = f"needs {variant['peak_gpu_gib']:g} GiB GPU-addressable memory, this GPU has {floor_gib(ceiling)}"
     if gpu.get("apple_boot_limits"):
+      reserve = desktop_reserve_gib(tiny)
+      if variant["peak_ram_gib"] + reserve > profile["ram_gib"]:
+        return False, f"{reason}. Even with a higher GPU limit, the model needs {variant['peak_ram_gib']:g} GiB RAM plus {reserve:g} GiB for the desktop"
       reason += ("; raise aurora.mem_limit_pct and set aurora.client_mem_limit_pct=0 in /etc/default/grub, "
                  "then omarchy-mac-boot-update and reboot")
     return False, reason

@@ -589,8 +589,12 @@ check("the Apple GPU reads the device limit, client limit and committed memory f
       a.apple_gpu_memory(str(memfile)) == (34359738368, 34359738368, 21474836480 + 1048576))
 check("an Apple GPU without a gpu_memory file has no sysfs accounting",
       a.apple_gpu_memory(str(memfile) + ".missing") is None)
-ok, reason = a.fits({"peak_ram_gib": 40, "peak_gpu_gib": 40}, {"platform": "aarch64-apple", "ram_gib": 31.1, "ram_class": 32, "gpus": [apple_u]}, apple_u)
+ok, reason = a.fits({"peak_ram_gib": 40, "peak_gpu_gib": 40}, {"platform": "aarch64-apple", "ram_gib": 64, "ram_class": 64, "gpus": [apple_u]}, apple_u)
 check("an Apple fit error names the aurora boot parameters", not ok and "aurora.mem_limit_pct" in reason, reason)
+m1 = dict(apple_u, family="apple-m1", memory_gib=7.64, device_memory_gib=7.64)
+ok, reason = a.fits({"peak_ram_gib": 9, "peak_gpu_gib": 9}, {"ram_gib": 15.28}, m1)
+check("a GPU limit change cannot make Qwen3 fit beside the desktop on a 16 GB M1",
+      not ok and "RAM" in reason and "reboot" not in reason, reason)
 check("an Apple shortfall names the aurora boot parameters",
       "aurora.mem_limit_pct" in str(a.gpu_short_error({"peak_gpu_gib": 40}, apple_u)))
 (drm / "compatible").write_bytes(b"apple,j415s\0apple,arm-platform\0")
