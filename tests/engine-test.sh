@@ -599,6 +599,11 @@ check("an Apple shortfall names the aurora boot parameters",
       "aurora.mem_limit_pct" in str(a.gpu_short_error({"peak_gpu_gib": 40}, apple_u)))
 (drm / "compatible").write_bytes(b"apple,j415s\0apple,arm-platform\0")
 check("a machine whose device tree names no Apple chip has no Apple GPU", a.apple_gpus(64, str(drm), str(drm)) == [])
+(drm / "compatible").write_bytes(b"apple,k114c\0apple,t6050\0apple,arm-platform\0")
+(drm / "model").write_bytes(b"Apple MacBook Pro (14-inch PROLED XDR, M5 Max, 2026)\0")
+m5_max = a.apple_gpus(122, str(drm), str(drm))[0]
+check("an M5 Max sharing the M5 Pro chip ID is named by its model",
+      m5_max["family"] == "apple-m5-max" and m5_max["chip"] == "t6050", str(m5_max))
 
 # Generation-named drivers (aurora-g15..g18, asahi-g15..g18, asahi_m4), extra chip IDs,
 # uncapped gpu_memory (limit 0), non-card0 DRM device paths, runtime gpu_mem_limit_pct,
@@ -609,7 +614,7 @@ for driver, compat, want_family in (
     ("aurora-g15", b"apple,j516s\0apple,t6030\0apple,arm-platform\0", "apple-m3-pro"),
     ("drm_aurora", b"apple,j713\0apple,t8132\0apple,arm-platform\0", "apple-m4"),
     ("aurora-g16", b"apple,j713\0apple,t8132\0apple,arm-platform\0", "apple-m4"),
-    ("aurora-g17", b"apple,j716c\0apple,t6050\0apple,arm-platform\0", "apple-m5-pro"),
+    ("aurora-g17", b"apple,j716s\0apple,t6050\0apple,arm-platform\0", "apple-m5-pro"),
     ("asahi_m4", b"apple,j713\0apple,t8142\0apple,arm-platform\0", "apple-m5"),
 ):
   with tempfile.TemporaryDirectory() as gdir:

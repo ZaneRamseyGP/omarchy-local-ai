@@ -1034,6 +1034,10 @@ def apple_gpus(ram_gib, drm_root=None, compat_root="/proc/device-tree", dev_dri=
   chip = apple_chip(compat_root)
   if not chip:
     return []
+  family = APPLE_CHIPS.get(chip, f"apple-{chip}")
+  # The M5 Pro and M5 Max can both report t6050.
+  if chip == "t6050" and "M5 Max" in _read(os.path.join(compat_root, "model")):
+    family = "apple-m5-max"
   if drm_root is None:
     drm_root = DRM_ROOT
   if dev_dri is None and drm_root == "/sys/class/drm":
@@ -1075,7 +1079,7 @@ def apple_gpus(ram_gib, drm_root=None, compat_root="/proc/device-tree", dev_dri=
     gpus.append({
       "vendor": "apple",
       "apple_boot_limits": boot_limits and not writable_limit,
-      "family": APPLE_CHIPS.get(chip, f"apple-{chip}"),
+      "family": family,
       "chip": chip,
       "render_node": f"/dev/dri/{render}",
       "vram_gib": 0,
